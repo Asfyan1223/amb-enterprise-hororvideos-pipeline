@@ -200,10 +200,15 @@ def _run_pipeline_core(
     from config_manager import load_profile
     cfg = load_profile(profile_name) if profile_name else load_config()
     
-    # Load API keys/secrets from environment variables (.env)
-    groq_api_key        = os.getenv("GROQ_API_KEY", "").strip()
+    # Load rotating API keys/secrets from environment variables (.env)
+    groq_api_key1       = os.getenv("GROQ_API_KEY_1", "").strip()
+    groq_api_key2       = os.getenv("GROQ_API_KEY_2", "").strip()
+    groq_api_key3       = os.getenv("GROQ_API_KEY_3", "").strip()
+    if not groq_api_key1 and not groq_api_key2 and not groq_api_key3:
+        groq_api_key1 = os.getenv("GROQ_API_KEY", "").strip()
+        
     discord_token       = os.getenv("DISCORD_TOKEN", "").strip()
-    api_keys            = [groq_api_key] if groq_api_key else []
+    api_keys            = [k for k in [groq_api_key1, groq_api_key2, groq_api_key3] if k]
     
     discord_channel_raw = cfg.get("discord_channel_id", "")
     kokoro_voice        = cfg.get("kokoro_voice",        "am_michael")

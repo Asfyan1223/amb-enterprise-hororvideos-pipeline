@@ -462,24 +462,96 @@ class SettingsWindow(ctk.CTkToplevel):
         self._profiles_frame.pack(fill="x", padx=20, pady=5)
         self._rebuild_profiles_bar()
 
-        # ── Groq API Key ──
-        self._section_label(scroll, "GROQ API KEY")
-        self._e_key1 = self._field_row(scroll, "API Key", show="•")
+        # ── Settings Tabview ──
+        self._tabview = ctk.CTkTabview(
+            scroll,
+            fg_color="transparent",
+            segmented_button_selected_color=COLORS["accent_red"],
+            segmented_button_selected_hover_color=COLORS["accent_red_h"],
+            segmented_button_unselected_color=COLORS["bg_card"],
+            text_color=COLORS["text_primary"],
+        )
+        self._tabview.pack(fill="both", expand=True, padx=20, pady=10)
 
-        # ── Discord ──
-        self._section_label(scroll, "DISCORD BOT")
-        self._e_discord_token   = self._field_row(scroll, "Bot Token", show="•")
-        self._e_discord_channel = self._field_row(scroll, "Channel ID")
-        self._e_discord_name    = self._field_row(scroll, "Channel Name")
+        self._tabview.add("General")
+        self._tabview.add("API Keys")
+        self._tabview.add("Customization")
 
+        tab_general = self._tabview.tab("General")
+        tab_api     = self._tabview.tab("API Keys")
+        tab_custom  = self._tabview.tab("Customization")
 
-        # ── Voice Configuration ──
-        self._section_label(scroll, "VOICE CONFIGURATION")
-        self._voice_dropdown, self._test_btn, self._test_status = self._voice_row(scroll)
+        # ── TAB 1: General Settings ──
+        self._section_label(tab_general, "DISCORD CHANNEL")
+        self._e_discord_channel = self._field_row(tab_general, "Channel ID")
+        self._e_discord_name    = self._field_row(tab_general, "Channel Name")
 
-        # ── Footage Resolution ──
-        self._section_label(scroll, "FOOTAGE RESOLUTION")
-        res_row = ctk.CTkFrame(scroll, fg_color="transparent")
+        self._section_label(tab_general, "AUTOPILOT CONFIGURATION")
+        auto_row = ctk.CTkFrame(tab_general, fg_color="transparent")
+        auto_row.pack(fill="x", padx=20, pady=3)
+        ctk.CTkLabel(
+            auto_row,
+            text="Enable Auto-Pilot:",
+            font=FONT_LABEL,
+            text_color=COLORS["text_primary"],
+            width=180,
+            anchor="w",
+        ).pack(side="left")
+        self._auto_enabled_var = tk.BooleanVar()
+        self._auto_cb = ctk.CTkCheckBox(
+            auto_row,
+            text="Active",
+            variable=self._auto_enabled_var,
+            font=FONT_LABEL,
+            text_color=COLORS["text_primary"],
+            fg_color=COLORS["accent_red"],
+            hover_color=COLORS["accent_red_h"],
+        )
+        self._auto_cb.pack(side="left")
+
+        interval_row = ctk.CTkFrame(tab_general, fg_color="transparent")
+        interval_row.pack(fill="x", padx=20, pady=3)
+        ctk.CTkLabel(
+            interval_row,
+            text="Publish Interval (Hours):",
+            font=FONT_LABEL,
+            text_color=COLORS["text_primary"],
+            width=180,
+            anchor="w",
+        ).pack(side="left")
+        self._e_publish_interval = ctk.CTkEntry(
+            interval_row,
+            width=120,
+            height=32,
+            font=FONT_MONO,
+            fg_color=COLORS["bg_dark"],
+            border_color=COLORS["border"],
+            text_color=COLORS["text_primary"],
+        )
+        self._e_publish_interval.pack(side="left")
+
+        # ── TAB 2: API Keys Settings ──
+        self._section_label(tab_api, "GROQ API KEYS (ROTATING)")
+        self._e_key1 = self._field_row(tab_api, "API Key 1", show="•")
+        self._e_key2 = self._field_row(tab_api, "API Key 2", show="•")
+        self._e_key3 = self._field_row(tab_api, "API Key 3", show="•")
+
+        self._section_label(tab_api, "DISCORD BOT")
+        self._e_discord_token = self._field_row(tab_api, "Bot Token", show="•")
+
+        self._section_label(tab_api, "YOUTUBE OAUTH")
+        self._e_oauth = self._browse_row(
+            tab_api,
+            "OAuth JSON File",
+            filetypes=[("JSON files", "*.json"), ("All files", "*.*")],
+        )
+
+        # ── TAB 3: Customization Settings ──
+        self._section_label(tab_custom, "VOICE CONFIGURATION")
+        self._voice_dropdown, self._test_btn, self._test_status = self._voice_row(tab_custom)
+
+        self._section_label(tab_custom, "FOOTAGE RESOLUTION")
+        res_row = ctk.CTkFrame(tab_custom, fg_color="transparent")
         res_row.pack(fill="x", padx=20, pady=3)
         ctk.CTkLabel(
             res_row, text="Resolution Cap:", font=FONT_LABEL,
@@ -502,9 +574,8 @@ class SettingsWindow(ctk.CTkToplevel):
         self._res_dropdown.set(DEFAULT_FOOTAGE_RES)
         self._res_dropdown.pack(side="left")
 
-        # ── Subtitles Configuration ──
-        self._section_label(scroll, "DYNAMIC SUBTITLES")
-        sub_row = ctk.CTkFrame(scroll, fg_color="transparent")
+        self._section_label(tab_custom, "DYNAMIC SUBTITLES")
+        sub_row = ctk.CTkFrame(tab_custom, fg_color="transparent")
         sub_row.pack(fill="x", padx=20, pady=3)
         self._subtitles_enabled_var = tk.BooleanVar()
         self._subtitles_switch = ctk.CTkSwitch(
@@ -518,7 +589,7 @@ class SettingsWindow(ctk.CTkToplevel):
         )
         self._subtitles_switch.pack(side="left")
 
-        color_row = ctk.CTkFrame(scroll, fg_color="transparent")
+        color_row = ctk.CTkFrame(tab_custom, fg_color="transparent")
         color_row.pack(fill="x", padx=20, pady=3)
         ctk.CTkLabel(
             color_row,
@@ -545,7 +616,7 @@ class SettingsWindow(ctk.CTkToplevel):
         self._subtitle_color_menu.set("White")
         self._subtitle_color_menu.pack(side="left")
 
-        size_row = ctk.CTkFrame(scroll, fg_color="transparent")
+        size_row = ctk.CTkFrame(tab_custom, fg_color="transparent")
         size_row.pack(fill="x", padx=20, pady=3)
         ctk.CTkLabel(
             size_row,
@@ -572,7 +643,7 @@ class SettingsWindow(ctk.CTkToplevel):
         self._subtitle_size_menu.set("28")
         self._subtitle_size_menu.pack(side="left")
 
-        pos_row = ctk.CTkFrame(scroll, fg_color="transparent")
+        pos_row = ctk.CTkFrame(tab_custom, fg_color="transparent")
         pos_row.pack(fill="x", padx=20, pady=3)
         ctk.CTkLabel(
             pos_row,
@@ -598,59 +669,6 @@ class SettingsWindow(ctk.CTkToplevel):
         )
         self._subtitle_pos_menu.set("Bottom")
         self._subtitle_pos_menu.pack(side="left")
-
-        # ── YouTube OAuth ──
-        self._section_label(scroll, "YOUTUBE OAUTH")
-        self._e_oauth = self._browse_row(
-            scroll,
-            "OAuth JSON File",
-            filetypes=[("JSON files", "*.json"), ("All files", "*.*")],
-        )
-
-        # ── Autopilot Configuration ──
-        self._section_label(scroll, "AUTOPILOT CONFIGURATION")
-        auto_row = ctk.CTkFrame(scroll, fg_color="transparent")
-        auto_row.pack(fill="x", padx=20, pady=3)
-        ctk.CTkLabel(
-            auto_row,
-            text="Enable Auto-Pilot:",
-            font=FONT_LABEL,
-            text_color=COLORS["text_primary"],
-            width=180,
-            anchor="w",
-        ).pack(side="left")
-        self._auto_enabled_var = tk.BooleanVar()
-        self._auto_cb = ctk.CTkCheckBox(
-            auto_row,
-            text="Active",
-            variable=self._auto_enabled_var,
-            font=FONT_LABEL,
-            text_color=COLORS["text_primary"],
-            fg_color=COLORS["accent_red"],
-            hover_color=COLORS["accent_red_h"],
-        )
-        self._auto_cb.pack(side="left")
-
-        interval_row = ctk.CTkFrame(scroll, fg_color="transparent")
-        interval_row.pack(fill="x", padx=20, pady=3)
-        ctk.CTkLabel(
-            interval_row,
-            text="Publish Interval (Hours):",
-            font=FONT_LABEL,
-            text_color=COLORS["text_primary"],
-            width=180,
-            anchor="w",
-        ).pack(side="left")
-        self._e_publish_interval = ctk.CTkEntry(
-            interval_row,
-            width=120,
-            height=32,
-            font=FONT_MONO,
-            fg_color=COLORS["bg_dark"],
-            border_color=COLORS["border"],
-            text_color=COLORS["text_primary"],
-        )
-        self._e_publish_interval.pack(side="left")
 
         # ── Save button ──
         btn_row = ctk.CTkFrame(scroll, fg_color="transparent")
@@ -681,12 +699,22 @@ class SettingsWindow(ctk.CTkToplevel):
         from dotenv import load_dotenv
         load_dotenv()
 
-        # Read from environment variables
-        groq_key = os.getenv("GROQ_API_KEY", "")
+        # Read rotating API keys from environment
+        groq_key1 = os.getenv("GROQ_API_KEY_1", "")
+        groq_key2 = os.getenv("GROQ_API_KEY_2", "")
+        groq_key3 = os.getenv("GROQ_API_KEY_3", "")
+        # Fallback to single GROQ_API_KEY
+        if not groq_key1 and not groq_key2 and not groq_key3:
+            groq_key1 = os.getenv("GROQ_API_KEY", "")
+
         discord_token = os.getenv("DISCORD_TOKEN", "")
 
         self._e_key1.delete(0, "end")
-        self._e_key1.insert(0, groq_key)
+        self._e_key1.insert(0, groq_key1)
+        self._e_key2.delete(0, "end")
+        self._e_key2.insert(0, groq_key2)
+        self._e_key3.delete(0, "end")
+        self._e_key3.insert(0, groq_key3)
 
         def _set(entry, value):
             entry.delete(0, "end")
@@ -728,7 +756,9 @@ class SettingsWindow(ctk.CTkToplevel):
     def _save(self):
         """Collect field values and write config/environment."""
         # Gather environment variables
-        groq_key = self._e_key1.get().strip()
+        groq_key1 = self._e_key1.get().strip()
+        groq_key2 = self._e_key2.get().strip()
+        groq_key3 = self._e_key3.get().strip()
         discord_token = self._e_discord_token.get().strip()
 
         # Update and save to .env
@@ -741,7 +771,11 @@ class SettingsWindow(ctk.CTkToplevel):
                         k, v = line.split("=", 1)
                         env_vars[k.strip()] = v.strip()
 
-        env_vars["GROQ_API_KEY"] = groq_key
+        env_vars["GROQ_API_KEY_1"] = groq_key1
+        env_vars["GROQ_API_KEY_2"] = groq_key2
+        env_vars["GROQ_API_KEY_3"] = groq_key3
+        # Backwards compatible mirror of key 1 to primary key
+        env_vars["GROQ_API_KEY"] = groq_key1
         env_vars["DISCORD_TOKEN"] = discord_token
 
         lines = []
