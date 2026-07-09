@@ -111,6 +111,7 @@ class FootageRegistry:
         filename: str,
         filepath: str,
         duration: float,
+        height: int = 0,
     ):
         """
         Insert a new clip record.
@@ -118,10 +119,10 @@ class FootageRegistry:
         """
         self._conn.execute(
             """
-            INSERT OR IGNORE INTO clips (video_id, filename, filepath, duration, is_used)
-            VALUES (?, ?, ?, ?, 0)
+            INSERT OR IGNORE INTO clips (video_id, filename, filepath, duration, is_used, height)
+            VALUES (?, ?, ?, ?, 0, ?)
             """,
-            (video_id, filename, os.path.abspath(filepath), duration),
+            (video_id, filename, os.path.abspath(filepath), duration, height),
         )
         self._conn.commit()
 
@@ -178,14 +179,31 @@ class FootageRegistry:
             video_id = os.path.splitext(name)[0]   # stem IS the yt-dlp video_id
 
             if self.clip_exists(video_id):
-                continue  # already in DB — nothing to do
+                # Self-healing: if height is missing or zero, query and cache it
+                cur = self._conn.execute("SELECT height FROM clips WHERE video_id = ?", (video_id,))
+                row = cur.fetchone()
+                if row and (row[0] is None or row[0] == 0):
+                    try:
+                        from moviepy.editor import VideoFileClip
+                        clip = VideoFileClip(filepath)
+                        h = clip.size[1] if clip.size else 0
+                        clip.close()
+                        if h > 0:
+                            self._conn.execute("UPDATE clips SET height = ? WHERE video_id = ?", (h, video_id))
+                            self._conn.commit()
+                            log(f"[DATABASE] Self-healed height for existing clip {name} to {h}p")
+                    except Exception:
+                        pass
+                continue  # already in DB
 
-            # ── Probe duration ────────────────────────────────────────────────────────
+            # ── Probe duration & height ───────────────────────────────────────────────
             duration = 0.0
+            height   = 0
             try:
                 from moviepy.editor import VideoFileClip
                 clip     = VideoFileClip(filepath)
                 duration = clip.duration or 0.0
+                height   = clip.size[1] if clip.size else 0
                 clip.close()
             except Exception as e:
                 log(f"[DATABASE] Skipping corrupted/unreadable file: {name}")
@@ -200,10 +218,11 @@ class FootageRegistry:
                 filename=name,
                 filepath=filepath,
                 duration=duration,
+                height=height,
             )
             log(
                 f"[DATABASE] Registered existing local clip: "
-                f"{name} ({duration / 60:.1f} mins)"
+                f"{name} ({duration / 60:.1f} mins, {height}p)"
             )
             registered += 1
 
@@ -228,23 +247,34 @@ class FootageRegistry:
         self._conn.execute("UPDATE clips SET is_used = 0")
         self._conn.commit()
 
-    def reset_if_all_used(self, log: Optional[Callable[[str], None]] = None):
+    def reset_if_all_used(self, log: Optional[Callable[[str], None]] = None, target_res: int = 0):
         """
-        If every clip in the database is marked is_used = 1, reset the
-        pool so clips can be recycled.  Returns True if a reset occurred.
+        If every clip matching target_res is marked is_used = 1, reset the
+        pool so clips can be recycled. Returns True if a reset occurred.
         """
-        cur = self._conn.execute("SELECT COUNT(*) FROM clips")
-        total = cur.fetchone()[0]
-        if total == 0:
-            return False
-
-        cur = self._conn.execute("SELECT COUNT(*) FROM clips WHERE is_used = 0")
-        unused = cur.fetchone()[0]
+        if target_res > 0:
+            cur = self._conn.execute("SELECT COUNT(*) FROM clips WHERE height >= ?", (target_res,))
+            total = cur.fetchone()[0]
+            if total == 0:
+                return False
+            cur = self._conn.execute("SELECT COUNT(*) FROM clips WHERE is_used = 0 AND height >= ?", (target_res,))
+            unused = cur.fetchone()[0]
+        else:
+            cur = self._conn.execute("SELECT COUNT(*) FROM clips")
+            total = cur.fetchone()[0]
+            if total == 0:
+                return False
+            cur = self._conn.execute("SELECT COUNT(*) FROM clips WHERE is_used = 0")
+            unused = cur.fetchone()[0]
 
         if unused == 0:
             if log:
-                log(f"[DATABASE] All {total} clip(s) are marked used — resetting pool for recycling.")
-            self.reset_all()
+                log(f"[DATABASE] All {total} suitable clip(s) are marked used — resetting pool for recycling.")
+            if target_res > 0:
+                self._conn.execute("UPDATE clips SET is_used = 0 WHERE height >= ?", (target_res,))
+            else:
+                self._conn.execute("UPDATE clips SET is_used = 0")
+            self._conn.commit()
             return True
         return False
 

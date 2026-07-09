@@ -218,7 +218,27 @@ def _run_pipeline_core(
     base_dir            = cfg.get("output_dir", "output")
 
     if title is None:
-        title = "The Darkness That Follows"
+        log("[PIPELINE] Title is None — Asking Groq to generate a unique horror story title...")
+        try:
+            from script_generator import StoryGenerator
+            if api_keys:
+                gen = StoryGenerator(api_keys)
+                prompt = "Generate a short, unique, highly creative and spooky horror story title (3-5 words). Return ONLY the title, no quotes, no introduction, no concluding text."
+                suggested = gen.rotator.complete(
+                    messages=[{"role": "user", "content": prompt}],
+                    max_tokens=20,
+                    log=log
+                ).strip().strip('"').strip("'").strip()
+                if suggested and len(suggested) > 3 and "\n" not in suggested:
+                    title = suggested
+                    log(f"[PIPELINE] Generated unique title: '{title}'")
+        except Exception as e:
+            log(f"[PIPELINE] Title generation failed: {e}")
+
+        if not title:
+            import time
+            title = f"The Midnight Terror {int(time.time())}"
+            log(f"[PIPELINE] Fallback title: '{title}'")
 
     log(f"[PIPELINE] Video title: '{title}'")
     paths = get_output_paths(cfg, title)

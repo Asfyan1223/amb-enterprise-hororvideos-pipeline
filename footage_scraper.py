@@ -133,7 +133,7 @@ def scrape_footage(
     found, registered = registry.sync_directory(output_dir, log=log)
     log(f"[DATABASE] Sync complete — {found} file(s) found, {registered} newly registered.")
 
-    registry.reset_if_all_used(log=log)
+    registry.reset_if_all_used(log=log, target_res=target_res)
 
     # ── Step 2: Check unused clips already in the database (matching target resolution) ──
     unused_clips = registry.get_unused_clips()
@@ -256,14 +256,25 @@ def scrape_footage(
                 log(f"[DATABASE] Skipping corrupted/unreadable file: {os.path.basename(filepath)}")
                 continue
 
+            # Probe height
+            h_val = 0
+            try:
+                from moviepy.editor import VideoFileClip
+                clip = VideoFileClip(filepath)
+                h_val = clip.size[1] if clip.size else 0
+                clip.close()
+            except Exception:
+                pass
+
             filename = os.path.basename(filepath)
             registry.insert_clip(
                 video_id=video_id,
                 filename=filename,
                 filepath=filepath,
                 duration=duration,
+                height=h_val,
             )
-            log(f"[DATABASE] Registered: {filename} ({duration / 60:.1f} min) → is_used=0")
+            log(f"[DATABASE] Registered: {filename} ({duration / 60:.1f} min, {h_val}p) → is_used=0")
             new_count += 1
 
             # Check if we now have enough footage to meet threshold
