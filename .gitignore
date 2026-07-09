@@ -1,0 +1,25 @@
+# Python Environment
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# AMB Enterprise Media Folders (Blocks the heavy 25-minute videos)
+output/
+horror_voice_tests/
+horror_voice_tests_batch_2/
+
+# Databases (Keeps your local sync history off the server)
+*.db
+*.sqlite3
+config/footage_registry.db
+
+# Security & Secrets (CRITICAL)
+.env
+instagram_cookies.txt
+config/settings.json
+config/profiles/*.json
+
+# Keep profile templates but ignore populated ones (Optional)
+!config/profiles/template.json
