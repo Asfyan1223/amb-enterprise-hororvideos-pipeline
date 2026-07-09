@@ -339,18 +339,24 @@ def send_title_and_wait(
 
 
 if __name__ == "__main__":
-    import json, time
+    import json
+    import os
+    import time
+    from dotenv import load_dotenv
+    load_dotenv()
 
     settings_path = os.path.join(os.path.dirname(__file__), "config", "settings.json")
     with open(settings_path) as f:
         cfg = json.load(f)
+
+    token = os.getenv("DISCORD_TOKEN", "")
 
     def on_thumb(path):
         print(f"[TEST] Thumbnail downloaded: {path}")
 
     bridge = send_title_and_wait(
         title="The House That Whispers Back",
-        token=cfg["discord_bot_token"],
+        token=token,
         channel_id=int(cfg["discord_channel_id"]),
         on_thumbnail_received=on_thumb,
     )

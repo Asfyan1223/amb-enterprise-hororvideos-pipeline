@@ -300,16 +300,14 @@ def generate_full_script(
 
 
 if __name__ == "__main__":
-    import json
     import os
+    from dotenv import load_dotenv
+    load_dotenv()
 
-    settings_path = os.path.join(os.path.dirname(__file__), "config", "settings.json")
-    with open(settings_path) as f:
-        cfg = json.load(f)
-
+    g_key = os.getenv("GROQ_API_KEY", "")
     result = generate_full_script(
         title="The House That Whispers Back",
-        api_keys=cfg["groq_api_keys"],
+        api_keys=[g_key] if g_key else [],
     )
     print(f"\nTotal words: {result['word_count']}")
     print(result["full_text"][:500])

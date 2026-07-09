@@ -7,13 +7,15 @@ Profiles are stored in the config/profiles/ directory.
 import os
 import json
 from typing import Dict, List
+from dotenv import load_dotenv
+
+# Load environment variables on boot
+load_dotenv()
 
 CONFIG_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "config")
 PROFILES_DIR = os.path.join(CONFIG_DIR, "profiles")
 
 DEFAULT_CONFIG = {
-    "groq_api_keys": ["", "", ""],
-    "discord_bot_token": "",
     "discord_channel_id": "",
     "discord_channel_name": "",
     "kokoro_voice": "am_michael",

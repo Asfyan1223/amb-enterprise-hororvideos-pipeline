@@ -462,11 +462,9 @@ class SettingsWindow(ctk.CTkToplevel):
         self._profiles_frame.pack(fill="x", padx=20, pady=5)
         self._rebuild_profiles_bar()
 
-        # ── Groq API Keys ──
-        self._section_label(scroll, "GROQ API KEYS")
-        self._e_key1 = self._field_row(scroll, "API Key 1", show="•")
-        self._e_key2 = self._field_row(scroll, "API Key 2", show="•")
-        self._e_key3 = self._field_row(scroll, "API Key 3", show="•")
+        # ── Groq API Key ──
+        self._section_label(scroll, "GROQ API KEY")
+        self._e_key1 = self._field_row(scroll, "API Key", show="•")
 
         # ── Discord ──
         self._section_label(scroll, "DISCORD BOT")
@@ -679,20 +677,22 @@ class SettingsWindow(ctk.CTkToplevel):
         ).pack(side="right")
 
     def _load_values(self):
-        """Populate fields from config."""
-        keys = self._cfg.get("groq_api_keys", ["", "", ""])
-        for entry, key in zip(
-            [self._e_key1, self._e_key2, self._e_key3],
-            (keys + ["", "", ""])[:3],
-        ):
-            entry.delete(0, "end")
-            entry.insert(0, key)
+        """Populate fields from config and environment."""
+        from dotenv import load_dotenv
+        load_dotenv()
+
+        # Read from environment variables
+        groq_key = os.getenv("GROQ_API_KEY", "")
+        discord_token = os.getenv("DISCORD_TOKEN", "")
+
+        self._e_key1.delete(0, "end")
+        self._e_key1.insert(0, groq_key)
 
         def _set(entry, value):
             entry.delete(0, "end")
             entry.insert(0, value or "")
 
-        _set(self._e_discord_token,   self._cfg.get("discord_bot_token",    ""))
+        _set(self._e_discord_token, discord_token)
         _set(self._e_discord_channel, self._cfg.get("discord_channel_id",   ""))
         _set(self._e_discord_name,    self._cfg.get("discord_channel_name", ""))
         _set(self._e_oauth,           self._cfg.get("youtube_oauth_path",   ""))
@@ -726,13 +726,49 @@ class SettingsWindow(ctk.CTkToplevel):
         self._subtitle_pos_menu.configure(state=state)
 
     def _save(self):
-        """Collect field values and write config."""
-        self._cfg["groq_api_keys"] = [
-            self._e_key1.get().strip(),
-            self._e_key2.get().strip(),
-            self._e_key3.get().strip(),
-        ]
-        self._cfg["discord_bot_token"]    = self._e_discord_token.get().strip()
+        """Collect field values and write config/environment."""
+        # Gather environment variables
+        groq_key = self._e_key1.get().strip()
+        discord_token = self._e_discord_token.get().strip()
+
+        # Update and save to .env
+        env_vars = {}
+        if os.path.isfile(".env"):
+            with open(".env", "r", encoding="utf-8") as f:
+                for line in f:
+                    line = line.strip()
+                    if line and not line.startswith("#") and "=" in line:
+                        k, v = line.split("=", 1)
+                        env_vars[k.strip()] = v.strip()
+
+        env_vars["GROQ_API_KEY"] = groq_key
+        env_vars["DISCORD_TOKEN"] = discord_token
+
+        lines = []
+        if os.path.isfile(".env"):
+            with open(".env", "r", encoding="utf-8") as f:
+                lines = f.readlines()
+
+        new_lines = []
+        written = set()
+        for line in lines:
+            stripped = line.strip()
+            if stripped and not stripped.startswith("#") and "=" in stripped:
+                k, v = stripped.split("=", 1)
+                k = k.strip()
+                if k in env_vars:
+                    new_lines.append(f"{k}={env_vars[k]}\n")
+                    written.add(k)
+                    continue
+            new_lines.append(line)
+
+        for k, v in env_vars.items():
+            if k not in written:
+                new_lines.append(f"{k}={v}\n")
+
+        with open(".env", "w", encoding="utf-8") as f:
+            f.writelines(new_lines)
+
         self._cfg["discord_channel_id"]   = self._e_discord_channel.get().strip()
         self._cfg["discord_channel_name"] = self._e_discord_name.get().strip()
         self._cfg["kokoro_voice"]         = self._voice_dropdown.get()
@@ -1336,8 +1372,9 @@ class Dashboard(ctk.CTk):
                 try:
                     cfg = load_config()
                     paths = get_output_paths(cfg, title)
-                    from script_generator import generate_full_script
-                    keys = [k for k in cfg.get("groq_api_keys", []) if k.strip()]
+                    # Load Groq key from environment
+                    g_key = os.getenv("GROQ_API_KEY", "").strip()
+                    keys = [g_key] if g_key else []
                     if not keys:
                         self.log("[UI] ERROR: No Groq API keys configured.")
                         self.after(0, lambda: self._set_idle("  Aborted (no API keys)."))
@@ -1397,7 +1434,7 @@ class Dashboard(ctk.CTk):
         def send():
             try:
                 cfg = load_config()
-                token = cfg.get("discord_bot_token", "")
+                token = os.getenv("DISCORD_TOKEN", "").strip()
                 channel_id_raw = cfg.get("discord_channel_id", "")
                 if not token or not channel_id_raw:
                     self.log("[UI] ERROR: Discord not configured in Settings.")

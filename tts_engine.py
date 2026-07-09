@@ -16,6 +16,16 @@ KPipeline manages all model weights automatically — no local paths needed.
 """
 
 import os
+from dotenv import load_dotenv
+
+# Load environment variables on boot
+load_dotenv()
+
+# Configure espeak path for phonemizer on Windows
+espeak_path = os.getenv("ESPEAK_PATH", r"C:\Program Files\eSpeak NG\espeak-ng.exe")
+if espeak_path:
+    os.environ["PHONEMIZER_ESPEAK_PATH"] = os.path.dirname(espeak_path)
+
 from typing import Callable, List, Optional
 
 import numpy as np

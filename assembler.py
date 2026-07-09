@@ -15,15 +15,17 @@ import sys
 
 # Force MoviePy to find ImageMagick on Windows
 try:
-    import glob
-    # Search for magick.exe dynamically under Program Files
-    candidates = glob.glob(r"C:\Program Files\ImageMagick-*\magick.exe")
-    if candidates:
-        imagemagick_path = candidates[0]
-    else:
-        # Fallback to default specified path
-        imagemagick_path = r"C:\Program Files\ImageMagick-7.1.1-Q16-HDRI\magick.exe"
-    
+    # Check .env first, then fallback dynamically or statically
+    imagemagick_path = os.getenv("IMAGEMAGICK_PATH", "").strip()
+    if not imagemagick_path:
+        import glob
+        # Search dynamically under Program Files
+        candidates = glob.glob(r"C:\Program Files\ImageMagick-*\magick.exe")
+        if candidates:
+            imagemagick_path = candidates[0]
+        else:
+            imagemagick_path = r"C:\Program Files\ImageMagick-7.1.1-Q16-HDRI\magick.exe"
+            
     from moviepy.config import change_settings
     change_settings({"IMAGEMAGICK_BINARY": imagemagick_path})
 except Exception:

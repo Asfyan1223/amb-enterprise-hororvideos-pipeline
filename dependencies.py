@@ -21,6 +21,7 @@ REQUIRED_PACKAGES = {
     "soundfile":     "soundfile",
     "onnxruntime":   "onnxruntime",
     "sounddevice":   "sounddevice",
+    "dotenv":        "python-dotenv",
 }
 
 

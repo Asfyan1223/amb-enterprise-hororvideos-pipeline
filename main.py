@@ -14,6 +14,10 @@ import os
 import threading
 import time
 from typing import Callable, Dict, Optional
+from dotenv import load_dotenv
+
+# Load environment variables on boot
+load_dotenv()
 
 
 # ---------------------------------------------------------------------------
@@ -23,8 +27,6 @@ from typing import Callable, Dict, Optional
 CONFIG_PATH = os.path.join(os.path.dirname(__file__), "config", "settings.json")
 
 DEFAULT_CONFIG = {
-    "groq_api_keys": ["", "", ""],
-    "discord_bot_token": "",
     "discord_channel_id": "",
     "discord_channel_name": "",
     "kokoro_voice": "am_michael",
@@ -194,13 +196,15 @@ def _run_pipeline_core(
     log("[PIPELINE] AMB ENTERPRISE Pipeline — Starting...")
     log("=" * 60)
 
-    # ------------------------------------------------------------------
-    # 0. Load config
-    # ------------------------------------------------------------------
+    # ── 0. Load config & environment secrets ──
     from config_manager import load_profile
     cfg = load_profile(profile_name) if profile_name else load_config()
-    api_keys            = cfg.get("groq_api_keys", [])
-    discord_token       = cfg.get("discord_bot_token", "")
+    
+    # Load API keys/secrets from environment variables (.env)
+    groq_api_key        = os.getenv("GROQ_API_KEY", "").strip()
+    discord_token       = os.getenv("DISCORD_TOKEN", "").strip()
+    api_keys            = [groq_api_key] if groq_api_key else []
+    
     discord_channel_raw = cfg.get("discord_channel_id", "")
     kokoro_voice        = cfg.get("kokoro_voice",        "am_michael")
     footage_resolution  = cfg.get("footage_resolution",  "720p")
